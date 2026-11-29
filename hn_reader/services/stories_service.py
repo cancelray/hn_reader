@@ -3,6 +3,7 @@ import time
 from collections.abc import AsyncGenerator
 
 from hn_reader.api import BaseProvider
+from hn_reader.exceptions import HnException
 from hn_reader.models import Comment, Feed, Story
 
 from .base_stories_service import BaseStoriesService
@@ -36,6 +37,9 @@ class StoriesService(BaseStoriesService):
 
                 return
 
+        if force:
+            self._cache[cache_key] = [], 0
+
         feed_ids = await self.client.fetch_feed_ids(feed)
         target_ids = feed_ids[:limit]
 
@@ -43,18 +47,22 @@ class StoriesService(BaseStoriesService):
 
         try:
             for task in tasks:
-                story = await task
+                try:
+                    story = await task
+                except HnException:
+                    continue
 
                 if story:
-                    cache_time_limit = time.monotonic() + 60
                     story_resp_list.append(story)
-                    self._cache[cache_key] = story_resp_list, cache_time_limit
-
                     yield story
         finally:
             for task in tasks:
                 if not task.done():
                     task.cancel()
+
+        if len(story_resp_list) == limit:
+            cache_time_limit = time.monotonic() + 60
+            self._cache[cache_key] = story_resp_list, cache_time_limit
 
     async def load_comments(self, story: Story, limit: int) -> list[Comment]:
         comments_ids = story.kids

@@ -1,4 +1,3 @@
-from html import unescape
 from html.parser import HTMLParser
 
 
@@ -32,6 +31,6 @@ class TextParser(HTMLParser):
             self._text_parts.append(data)
 
     def get_text(self) -> str:
-        text = unescape('\n'.join(self._text_parts))
+        text = ''.join(self._text_parts)
         lines = [line.strip() for line in text.splitlines()]
-        return ''.join(lines).strip()
+        return '\n'.join(lines).strip()

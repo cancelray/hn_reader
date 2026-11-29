@@ -24,7 +24,7 @@ def create_app() -> HnApp:
     if 0 < args.limit < 101:
         load_limit = args.limit
     else:
-        load_limit = 30
+        parser.error('Допустимый лимит загрузки 1 - 100')
 
     config: Config = Config(
         base_url=base_url,

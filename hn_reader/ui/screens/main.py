@@ -37,7 +37,7 @@ class MainScreen(Screen):
         self.config = config
         self.stories_service = stories_service
         self._stories: dict[int, Story] = {}
-        self._comments: list[Comment] = []
+        self._comments: dict[int, list[Comment]] = {}
         self._rows: list[Any] = []
         self._base_dir: Path = Path(__file__).resolve().parent.parent.parent.parent
         self._current_row: list[Any] = []
@@ -79,7 +79,7 @@ class MainScreen(Screen):
 
         for row in self._rows:
             if clear_value in str(row[1]).lower():
-                table.add_row(*row)
+                table.add_row(*row, key=str(row[0]))
 
     def on_input_changed(self, event: Input.Changed) -> None:
         self._filter_table(event.value)
@@ -148,55 +148,57 @@ class MainScreen(Screen):
         if row == self._current_row:
             return
 
-        self._current_row = row
+        if event.row_key.value and event.row_key.value.isdigit():
+            self._current_row = row
 
-        details_widget = self.query_one('#details', Markdown)
-        details_widget.loading = True
+            details_widget = self.query_one('#details', Markdown)
+            details_widget.loading = True
 
-        story_id = int(row[0])
-        story = self._stories[story_id]
+            story_id = int(row[0])
+            story = self._stories[story_id]
 
-        self._comments = []
+            self._comments[story_id] = []
 
-        title = f'{story.title}'
-        author = f'Author: {story.author}'
-        score = f'Score: {story.score}'
-        comments_count = f'Comments: {story.comments_count}'
-        posted = f'Posted: {story.created_at:%Y-%m-%d}'
-        content = story.text
-        if story.url:
-            url = f'URL: {story.url}'
-            content = url
+            title = f'{story.title}'
+            author = f'Author: {story.author}'
+            score = f'Score: {story.score}'
+            comments_count = f'Comments: {story.comments_count}'
+            posted = f'Posted: {story.created_at:%Y-%m-%d}'
+            content = story.text
 
-        try:
-            comments = await self.stories_service.load_comments(
-                story, self.config.top_comments_load_limit
-            )
+            if story.url:
+                url = f'URL: {story.url}'
+                content = url
 
-            comments_title = '-----Top comments-----'
-            comments_block = 'No comments yet'
+            try:
+                comments = await self.stories_service.load_comments(
+                    story, self.config.top_comments_load_limit
+                )
 
-            if comments:
-                self._comments = comments.copy()
-                format_comments: list[str] = []
+                comments_title = '-----Top comments-----'
+                comments_block = 'No comments yet'
 
-                for comment in comments:
-                    format_comments.append(f'{comment.author}: {comment.text}')
+                if comments:
+                    self._comments[story_id] = comments.copy()
+                    format_comments: list[str] = []
 
-                comments_block = '\\\n'.join(format_comments)
+                    for comment in comments:
+                        format_comments.append(f'{comment.author}: {comment.text}')
 
-            details_widget.update(
-                f'{title}\n\n{author}\\\n{score}\\\n{comments_count}\\\n{posted}\\\n{content}\n\n{comments_title}\n\n{comments_block}'
-            )
+                    comments_block = '\\\n'.join(format_comments)
 
-            vertical_widget = self.query_one(
-                '#vertical-scroll-markdown', VerticalScroll
-            )
-            vertical_widget.scroll_home(animate=False)
-        except HnException as e:
-            self.notify(e.message)
+                details_widget.update(
+                    f'{title}\n\n{author}\\\n{score}\\\n{comments_count}\\\n{posted}\\\n{content}\n\n{comments_title}\n\n{comments_block}'
+                )
 
-        details_widget.loading = False
+                vertical_widget = self.query_one(
+                    '#vertical-scroll-markdown', VerticalScroll
+                )
+                vertical_widget.scroll_home(animate=False)
+            except HnException as e:
+                self.notify(e.message)
+
+            details_widget.loading = False
 
     def action_reload(self) -> None:
         tab_id = self.query_one(Tabs).active
@@ -222,7 +224,7 @@ class MainScreen(Screen):
                 count_of_top_comments = self.config.top_comments_load_limit
 
                 self.app.push_screen(
-                    StoryModal(story, self._comments, count_of_top_comments)
+                    StoryModal(story, self._comments[story_id], count_of_top_comments)
                 )
 
     def action_save(self) -> None:
