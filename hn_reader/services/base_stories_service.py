@@ -13,5 +13,9 @@ class BaseStoriesService(ABC):
         force: bool = False,
     ) -> AsyncGenerator[Story, None]: ...
 
+    @property
+    @abstractmethod
+    def failed_loads(self) -> int: ...
+
     @abstractmethod
     async def load_comments(self, story: Story, limit: int) -> list[Comment]: ...

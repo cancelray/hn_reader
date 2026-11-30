@@ -1,4 +1,7 @@
+import re
 from html.parser import HTMLParser
+
+MD_SPECIAL_CHARS = r'([\\`*_{}\[\]()#+\-.!|>~])'
 
 
 class TextParser(HTMLParser):
@@ -32,5 +35,8 @@ class TextParser(HTMLParser):
 
     def get_text(self) -> str:
         text = ''.join(self._text_parts)
-        lines = [line.strip() for line in text.splitlines()]
+        lines = [
+            re.sub(MD_SPECIAL_CHARS, r'\\\1', line).strip()
+            for line in text.splitlines()
+        ]
         return '\n'.join(lines).strip()

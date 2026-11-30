@@ -6,6 +6,8 @@ from hn_reader.models.text_parser import TextParser
 @dataclass(frozen=True, slots=True)
 class Comment:
     id: int
+    deleted: bool
+    dead: bool
     author: str
     _text: str
     _parser: TextParser
@@ -23,6 +25,8 @@ class Comment:
     def from_api(cls, data: dict) -> 'Comment':
         return cls(
             id=data['id'],
+            deleted=data.get('deleted', False),
+            dead=data.get('dead', False),
             author=data.get('by', '[deleted]'),
             _text=data.get('text', ''),
             _parser=TextParser(),

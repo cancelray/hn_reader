@@ -38,8 +38,7 @@ class HttpxProvider(BaseProvider):
         )
 
     async def close_client(self) -> None:
-        if self.client:
-            await self.client.aclose()
+        await self.client.aclose()
 
     async def _get_data(
         self, endpoint: str = '', target_id: int | None = None
@@ -62,32 +61,41 @@ class HttpxProvider(BaseProvider):
                         None,
                     ) from e
 
-            except httpx.TimeoutException:
+            except httpx.TimeoutException as e:
                 last_exc = HnTimeoutError(
                     'Время ожидания истекло. Не удалось загрузить данные. Проверьте подключение к интернету и нажмите r для повторной загрузки.',
                     None,
                 )
-            except httpx.NetworkError:
+                last_exc.__cause__ = e
+            except httpx.NetworkError as e:
                 last_exc = HnNetworkError(
                     'Ошибка сети. Не удалось связаться с сервером. Проверьте подключение к интернету и нажмите r для повторной загрузки',
                     None,
                 )
+                last_exc.__cause__ = e
             except httpx.HTTPStatusError as e:
                 last_exc = HnServerError(
                     'Не удалось загрузить данные. Нажмите r для повторной загрузки или повторить попытку позже',
                     e.response.status_code,
                 )
-            except httpx.RemoteProtocolError:
+                last_exc.__cause__ = e
+            except httpx.RemoteProtocolError as e:
                 last_exc = HnRemoteProtocolError(
                     'Не удалось получить ответ от сервера. Попробуйте повторить запрос чуть позже',
                     None,
                 )
-            except httpx.HTTPError:
+                last_exc.__cause__ = e
+            except httpx.HTTPError as e:
                 last_exc = HnException(
                     'Произошла ошибка, попробуйте повторить запрос позже', None
                 )
+                last_exc.__cause__ = e
 
-            if attempt < len(self._timeout_retries):
+            if (
+                attempt < len(self._timeout_retries)
+                and last_exc.status_code
+                and last_exc.status_code != 404
+            ):
                 await asyncio.sleep(self._timeout_retries[attempt])
             else:
                 raise last_exc
@@ -103,7 +111,7 @@ class HttpxProvider(BaseProvider):
     async def fetch_story(self, story_id: int) -> Story | None:
         story_data = await self._get_data(target_id=story_id)
 
-        if story_data:
+        if story_data and not story_data.get('deleted') and not story_data.get('dead'):
             return Story.from_api(story_data)
 
         return None
@@ -111,39 +119,18 @@ class HttpxProvider(BaseProvider):
     async def _fetch_comment(self, comment_id: int) -> Comment | None:
         comment_data = await self._get_data(target_id=comment_id)
 
-        if comment_data:
+        if (
+            comment_data
+            and not comment_data.get('deleted')
+            and not comment_data.get('dead')
+        ):
             return Comment.from_api(comment_data)
 
         return None
 
     async def fetch_comments(self, ids: Sequence[int]) -> list[Comment]:
-        try:
-            tasks = [self._fetch_comment(id) for id in ids]
+        tasks = [self._fetch_comment(id) for id in ids]
 
-            comments = await asyncio.gather(*tasks)
+        comments = await asyncio.gather(*tasks)
 
-            return [comment for comment in comments if comment is not None]
-        except httpx.TimeoutException as e:
-            raise HnTimeoutError(
-                'Время ожидания истекло. Не удалось загрузить данные. Проверьте подключение к интернету и нажмите r для повторной загрузки.',
-                None,
-            ) from e
-        except httpx.NetworkError as e:
-            raise HnNetworkError(
-                'Ошибка сети. Не удалось связаться с сервером. Проверьте подключение к интернету и нажмите r для повторной загрузки',
-                None,
-            ) from e
-        except httpx.HTTPStatusError as e:
-            raise HnServerError(
-                'Не удалось загрузить данные. Нажмите r для повторной загрузки или повторить попытку позже',
-                e.response.status_code,
-            ) from e
-        except httpx.RemoteProtocolError as e:
-            raise HnRemoteProtocolError(
-                'Не удалось получить ответ от сервера. Попробуйте повторить запрос чуть позже',
-                None,
-            ) from e
-        except httpx.HTTPError as e:
-            raise HnException(
-                'Произошла ошибка, попробуйте повторить запрос позже', None
-            ) from e
+        return [comment for comment in comments if comment is not None]

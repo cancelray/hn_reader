@@ -8,6 +8,8 @@ from hn_reader.models.text_parser import TextParser
 @dataclass(frozen=True, slots=True)
 class Story:
     id: int
+    deleted: bool
+    dead: bool
     title: str
     url: str | None
     _text: str | None
@@ -55,6 +57,8 @@ class Story:
     def from_api(cls, data: dict[str, Any]) -> 'Story':
         return cls(
             id=data['id'],
+            deleted=data.get('deleted', False),
+            dead=data.get('dead', False),
             title=data.get('title', ''),
             url=data.get('url'),
             _text=data.get('text', ''),
@@ -63,5 +67,5 @@ class Story:
             comments_count=data.get('descendants', 0),
             created_at=datetime.fromtimestamp(data['time'], tz=timezone.utc),
             kids=tuple(data.get('kids', ())),
-            _parser=TextParser()
+            _parser=TextParser(),
         )

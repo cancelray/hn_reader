@@ -34,7 +34,8 @@ Markdown MarkdownParagraph {
 }
 
 #status-label {
-    width: 20%;
+    min-width: 20%;
+    max-width: 50%;
     border: white;
     padding: 1;
     margin-bottom: 1;

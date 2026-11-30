@@ -12,8 +12,13 @@ from .base_stories_service import BaseStoriesService
 class StoriesService(BaseStoriesService):
     def __init__(self, client: BaseProvider) -> None:
         self.client = client
+        self._failed_loads: int = 0
         self._cache: dict[str, tuple[list[Story], float]] = {}
         self._semaphore = asyncio.Semaphore(10)
+
+    @property
+    def failed_loads(self) -> int:
+        return self._failed_loads
 
     async def _limited_fetch(self, id: int) -> Story | None:
         async with self._semaphore:
@@ -38,7 +43,7 @@ class StoriesService(BaseStoriesService):
                 return
 
         if force:
-            self._cache[cache_key] = [], 0
+            self._cache.pop(cache_key, None)
 
         feed_ids = await self.client.fetch_feed_ids(feed)
         target_ids = feed_ids[:limit]
@@ -46,6 +51,8 @@ class StoriesService(BaseStoriesService):
         tasks = [asyncio.create_task(self._limited_fetch(id)) for id in target_ids]
 
         try:
+            self._failed_loads = 0
+            
             for task in tasks:
                 try:
                     story = await task
@@ -55,12 +62,14 @@ class StoriesService(BaseStoriesService):
                 if story:
                     story_resp_list.append(story)
                     yield story
+                else:
+                    self._failed_loads += 1
         finally:
             for task in tasks:
                 if not task.done():
                     task.cancel()
 
-        if len(story_resp_list) == limit:
+        if (len(target_ids) - self._failed_loads) == limit:
             cache_time_limit = time.monotonic() + 60
             self._cache[cache_key] = story_resp_list, cache_time_limit
 
