@@ -135,15 +135,16 @@ class MainScreen(Screen):
             status_label.update(
                 f'Загружено. Последнее обновление {current_time.strftime("%d.%m.%Y %H:%M:%S")}'
             )
-            self._load_progress = 0
-        finally:
-            if 'loader' in table.rows:
-                table.remove_row('loader')
 
             if self.stories_service.failed_loads:
                 self.notify(
                     f'Не удалось загрузить {self.stories_service.failed_loads} историй'
                 )
+
+            self._load_progress = 0
+        finally:
+            if 'loader' in table.rows:
+                table.remove_row('loader')
 
     def on_tabs_tab_activated(self, event: Tabs.TabActivated) -> None:
         tab_id = event.tab.id
@@ -194,11 +195,14 @@ class MainScreen(Screen):
                 for comment in comments:
                     format_comments.append(f'{comment.author}: {comment.text}')
 
-                comments_block = '\\\n'.join(format_comments)
+                comments_block = '\n\n'.join(format_comments)
 
-            details_widget.update(
-                f'{title}\n\n{author}\\\n{score}\\\n{comments_count}\\\n{posted}\\\n{content}\n\n{comments_title}\n\n{comments_block}'
-            )
+            result_str = f'{title}\n\n{author}\\\n{score}\\\n{comments_count}\\\n{posted}\\\n{content}\n\n{comments_title}\n\n{comments_block}'
+            re.sub(r'([\\`*_{}\[\]()#+\-.!|>~])', r'\\\1', result_str)
+
+            details_widget.update(result_str)
+
+            self._current_row = row
 
             vertical_widget = self.query_one(
                 '#vertical-scroll-markdown', VerticalScroll
@@ -208,7 +212,6 @@ class MainScreen(Screen):
             self.notify(e.message)
 
         details_widget.loading = False
-        self._current_row = row
 
     def action_reload(self) -> None:
         tab_id = self.query_one(Tabs).active

@@ -44,6 +44,7 @@ class HttpxProvider(BaseProvider):
         self, endpoint: str = '', target_id: int | None = None
     ) -> Any | None:
         for attempt in range(self._max_attempts):
+            retryable = True
             try:
                 if endpoint:
                     response = await self.client.get(f'{endpoint}.json')
@@ -51,6 +52,7 @@ class HttpxProvider(BaseProvider):
                     response = await self.client.get(f'/item/{target_id}.json')
 
                 response.raise_for_status()
+                retryable = False
 
                 try:
                     data = response.json()
@@ -78,6 +80,10 @@ class HttpxProvider(BaseProvider):
                     'Не удалось загрузить данные. Нажмите r для повторной загрузки или повторить попытку позже',
                     e.response.status_code,
                 )
+
+                if 400 <= e.response.status_code <= 499:
+                    retryable = False
+
                 last_exc.__cause__ = e
             except httpx.RemoteProtocolError as e:
                 last_exc = HnRemoteProtocolError(
@@ -91,11 +97,7 @@ class HttpxProvider(BaseProvider):
                 )
                 last_exc.__cause__ = e
 
-            if (
-                attempt < len(self._timeout_retries)
-                and last_exc.status_code
-                and last_exc.status_code != 404
-            ):
+            if attempt < len(self._timeout_retries) and retryable:
                 await asyncio.sleep(self._timeout_retries[attempt])
             else:
                 raise last_exc

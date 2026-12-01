@@ -1,3 +1,5 @@
+import re
+
 from textual.app import ComposeResult
 from textual.containers import VerticalScroll
 from textual.screen import ModalScreen
@@ -40,8 +42,11 @@ class StoryModal(ModalScreen[str]):
             comments_block = '\n\n'.join(format_comments)
 
         with VerticalScroll(id='modal-container'):
+            result_str = f'{info}\n\n\n{title}\\\n{author}\n\n{content}\n\n{comments_title}\n\n{comments_block}\n\n\n{info}'
+            re.sub(r'([\\`*_{}\[\]()#+\-.!|>~])', r'\\\1', result_str)
+
             yield Markdown(
-                f'{info}\n\n\n{title}\\\n{author}\n\n{content}\n\n{comments_title}\n\n{comments_block}\n\n\n{info}',
+                result_str,
                 id='md-text',
             )
 

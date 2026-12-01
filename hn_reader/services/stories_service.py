@@ -33,6 +33,8 @@ class StoriesService(BaseStoriesService):
         cache_key = feed.endpoint
         story_resp_list: list[Story] = []
 
+        self._failed_loads = 0
+
         if cache_key in self._cache and not force:
             data, cache_time_limit = self._cache[cache_key]
 
@@ -51,25 +53,23 @@ class StoriesService(BaseStoriesService):
         tasks = [asyncio.create_task(self._limited_fetch(id)) for id in target_ids]
 
         try:
-            self._failed_loads = 0
-            
             for task in tasks:
                 try:
                     story = await task
                 except HnException:
+                    self._failed_loads += 1
                     continue
 
                 if story:
                     story_resp_list.append(story)
                     yield story
-                else:
-                    self._failed_loads += 1
+
         finally:
             for task in tasks:
                 if not task.done():
                     task.cancel()
 
-        if (len(target_ids) - self._failed_loads) == limit:
+        if self._failed_loads == 0:
             cache_time_limit = time.monotonic() + 60
             self._cache[cache_key] = story_resp_list, cache_time_limit
 
