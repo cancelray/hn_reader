@@ -43,7 +43,7 @@ class StoryModal(ModalScreen[str]):
 
         with VerticalScroll(id='modal-container'):
             result_str = f'{info}\n\n\n{title}\\\n{author}\n\n{content}\n\n{comments_title}\n\n{comments_block}\n\n\n{info}'
-            re.sub(r'([\\`*_{}\[\]()#+\-.!|>~])', r'\\\1', result_str)
+            result_str = re.sub(r'([\\`*_{}\[\]()#+\-.!|>~])', r'\\\1', result_str)
 
             yield Markdown(
                 result_str,

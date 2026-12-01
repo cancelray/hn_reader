@@ -13,6 +13,11 @@ def create_app() -> HnApp:
     parser.add_argument('--limit', type=int, default=30)
     args = parser.parse_args()
 
+    if 0 < args.limit < 101:
+        load_limit = args.limit
+    else:
+        parser.error('Допустимый лимит загрузки 1 - 100')
+
     if args.demo:
         from hn_reader.api.demo import start_demo_server_in_background
 
@@ -20,11 +25,6 @@ def create_app() -> HnApp:
         start_demo_server_in_background()
     else:
         base_url = 'https://hacker-news.firebaseio.com/v0/'
-
-    if 0 < args.limit < 101:
-        load_limit = args.limit
-    else:
-        parser.error('Допустимый лимит загрузки 1 - 100')
 
     config: Config = Config(
         base_url=base_url,

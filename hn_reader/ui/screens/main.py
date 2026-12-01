@@ -174,7 +174,11 @@ class MainScreen(Screen):
         score = f'Score: {story.score}'
         comments_count = f'Comments: {story.comments_count}'
         posted = f'Posted: {story.created_at:%Y-%m-%d}'
-        content = story.text
+        content = ''
+
+        if story.text:
+            text = re.sub(r'([\\`*_{}\[\]()#+\-.!|>~])', r'\\\1', story.text)
+            content = text
 
         if story.url:
             url = f'URL: {story.url}'
@@ -193,12 +197,17 @@ class MainScreen(Screen):
                 format_comments: list[str] = []
 
                 for comment in comments:
-                    format_comments.append(f'{comment.author}: {comment.text}')
+                    comment_text = ''
+                    if comment.text:
+                        comment_text = re.sub(
+                            r'([\\`*_{}\[\]()#+\-.!|>~])', r'\\\1', comment.text
+                        )
+
+                    format_comments.append(f'{comment.author}: {comment_text}')
 
                 comments_block = '\n\n'.join(format_comments)
 
             result_str = f'{title}\n\n{author}\\\n{score}\\\n{comments_count}\\\n{posted}\\\n{content}\n\n{comments_title}\n\n{comments_block}'
-            re.sub(r'([\\`*_{}\[\]()#+\-.!|>~])', r'\\\1', result_str)
 
             details_widget.update(result_str)
 
